@@ -1,0 +1,7 @@
+<form class="barra" method="get">
+  <div><label for="de">De</label><input type="date" id="de" name="de" value="{{ de }}"></div>
+  <div><label for="ate">Até</label><input type="date" id="ate" name="ate" value="{{ ate }}"></div>
+  <div><label for="q">Buscar</label><input type="search" id="q" name="q" value="{{ q }}" placeholder="{{ placeholder }}"></div>
+  <button type="submit">Filtrar</button>
+  <a class="botao cinza" href="{{ request.path }}">Limpar</a>
+</form>

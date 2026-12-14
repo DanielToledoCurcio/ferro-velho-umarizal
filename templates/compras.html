@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Compras de material{% endblock %}
+{% block content %}
+<h1>Compras de material</h1>
+<p><a class="botao verde" href="{{ url_for('nova_compra') }}">+ Nova compra</a></p>
+{% set placeholder = "Material ou fornecedor" %}{% include "_filtro.html" %}
+<div class="tabela"><table>
+  <tr><th>Data</th><th>Material</th><th class="num">Peso</th><th class="num">Preço/kg</th><th class="num">Total pago</th><th>Fornecedor</th></tr>
+  {% for r in rows %}
+  <tr><td>{{ r.data|data_br }}</td><td>{{ r.material }}</td><td class="num">{{ r.peso_g|kg }}</td>
+      <td class="num">{{ r.preco_kg|brl }}</td><td class="num">{{ r.valor_total|brl }}</td><td>{{ r.fornecedor }}</td></tr>
+  {% else %}<tr><td colspan="6" class="vazio">Nenhuma compra encontrada.</td></tr>{% endfor %}
+</table></div>
+<p><strong>Total listado: {{ total|brl }}</strong></p>
+{% endblock %}
