@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Devedores{% endblock %}
+{% block content %}
+<h1>Devedores</h1>
+<div class="tabela"><table>
+  <tr><th>Cliente</th><th>CPF</th><th>Devendo desde</th><th class="num">Dias</th><th class="num">Total</th><th class="num">Falta pagar</th><th>Receber</th></tr>
+  {% for r in rows %}
+  <tr><td>{{ r.nome }}</td><td>{{ r.cpf|cpf_mask }}</td><td>{{ r.data|data_br }}</td>
+      <td class="num">{{ r.dias }}</td><td class="num">{{ r.valor_total|brl }}</td>
+      <td class="num"><strong>{{ r.saldo|brl }}</strong></td>
+      <td><form class="pagar" method="post" action="{{ url_for('pagar', entrada_id=r.id) }}">
+          <input name="valor" inputmode="decimal" value="{{ '%.2f'|format(r.saldo/100)|replace('.', ',') }}" aria-label="Valor recebido">
+          <button class="verde" type="submit">Receber</button></form></td></tr>
+  {% else %}<tr><td colspan="7" class="vazio">Ninguém está devendo.</td></tr>{% endfor %}
+</table></div>
+<p><strong>Total a receber: {{ total|brl }}</strong></p>
+{% endblock %}

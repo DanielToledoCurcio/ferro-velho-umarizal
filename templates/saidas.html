@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Saídas{% endblock %}
+{% block content %}
+<h1>Saídas de dinheiro</h1>
+<p><a class="botao verde" href="{{ url_for('nova_saida') }}">+ Nova saída</a></p>
+{% set placeholder = "Categoria ou descrição" %}{% include "_filtro.html" %}
+<div class="tabela"><table>
+  <tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class="num">Valor</th></tr>
+  {% for r in rows %}
+  <tr><td>{{ r.data|data_br }}</td><td>{{ r.categoria }}</td><td>{{ r.descricao }}</td><td class="num">{{ r.valor|brl }}</td></tr>
+  {% else %}<tr><td colspan="4" class="vazio">Nenhuma saída encontrada.</td></tr>{% endfor %}
+</table></div>
+<p><strong>Total listado: {{ total|brl }}</strong></p>
+{% endblock %}

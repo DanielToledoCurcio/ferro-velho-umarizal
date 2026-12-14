@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>O que você quer fazer?</h1>
+<div class="cards">
+  <a class="card verde" href="{{ url_for('nova_entrada') }}">+ Entrada de dinheiro<small>Venda</small></a>
+  <a class="card vermelho" href="{{ url_for('nova_saida') }}">+ Saída de dinheiro<small>Gastos</small></a>
+  <a class="card azul" href="{{ url_for('nova_compra') }}">+ Compra de material<small>Quem vem vender</small></a>
+  <a class="card laranja" href="{{ url_for('devedores') }}">Devedores<small>{{ n_devedores }} pessoa(s) devendo</small></a>
+</div>
+<h2>Resumo do mês</h2>
+{% if saldo > 0 %}
+  <div class="resultado-mes lucro">
+    <span>Lucro do mês</span><strong>{{ saldo|brl }}</strong>
+    <small>Entrou mais dinheiro do que saiu. 👍</small>
+  </div>
+{% elif saldo < 0 %}
+  <div class="resultado-mes prejuizo">
+    <span>Prejuízo do mês</span><strong>{{ (-saldo)|brl }}</strong>
+    <small>Saiu mais dinheiro do que entrou.</small>
+  </div>
+{% else %}
+  <div class="resultado-mes zero">
+    <span>Resultado do mês</span><strong>{{ 0|brl }}</strong>
+    <small>Empatado: entrou o mesmo que saiu.</small>
+  </div>
+{% endif %}
+<div class="resumo">
+  <div><span>Dinheiro recebido</span><strong>{{ recebido|brl }}</strong></div>
+  <div><span>Gastos</span><strong>{{ gastos|brl }}</strong></div>
+  <div><span>Compras de material</span><strong>{{ compras|brl }}</strong></div>
+  <div><span>Total a receber (fiado)</span><strong>{{ a_receber|brl }}</strong></div>
+</div>
+{% set gr = grafico %}
+<div class="grafico">
+  <h3>Evolução do mês <span class="ajuda">(valores somados dia a dia)</span></h3>
+  <ul class="legenda">
+    <li><span class="cor verde"></span>Entradas: <strong>{{ gr.total_e|brl }}</strong></li>
+    <li><span class="cor vermelho"></span>Saídas + compras de material: <strong>{{ gr.total_s|brl }}</strong></li>
+  </ul>
+  <div class="area-grafico">
+    <svg viewBox="0 0 {{ gr.largura }} {{ gr.altura }}" role="img"
+         aria-label="Gráfico do mês: entradas {{ gr.total_e|brl }}, saídas mais compras {{ gr.total_s|brl }}">
+      {% for py, rotulo in gr.linhas_y %}
+        <line x1="{{ gr.L }}" x2="{{ gr.L + gr.W }}" y1="{{ py }}" y2="{{ py }}" class="grade"/>
+        <text x="{{ gr.L - 8 }}" y="{{ py + 5 }}" text-anchor="end">{{ rotulo }}</text>
+      {% endfor %}
+      {% for px, dia in gr.marcas_x %}
+        <text x="{{ px }}" y="{{ gr.T + gr.H + 24 }}" text-anchor="middle">{{ dia }}</text>
+      {% endfor %}
+      <line id="guia" x1="0" x2="0" y1="{{ gr.T }}" y2="{{ gr.T + gr.H }}" class="guia" visibility="hidden"/>
+      <polyline points="{{ gr.saidas }}" class="linha vermelho"/>
+      <polyline points="{{ gr.entradas }}" class="linha verde"/>
+      <circle cx="{{ gr.fim_s[0] }}" cy="{{ gr.fim_s[1] }}" r="5" class="ponto vermelho"/>
+      <circle cx="{{ gr.fim_e[0] }}" cy="{{ gr.fim_e[1] }}" r="5" class="ponto verde"/>
+      <circle id="marca-s" r="6" class="ponto vermelho realce" visibility="hidden"/>
+      <circle id="marca-e" r="6" class="ponto verde realce" visibility="hidden"/>
+      {# uma faixa invisível por dia: é nela que o mouse "encosta" #}
+      {% for d in gr.dias %}
+        {% if d.resultado > 0 %}{% set rot, cls, val = "Lucro do dia", "lucro", d.resultado %}
+        {% elif d.resultado < 0 %}{% set rot, cls, val = "Prejuízo do dia", "prejuizo", -d.resultado %}
+        {% else %}{% set rot, cls, val = "Sem lucro nem prejuízo", "zero", 0 %}{% endif %}
+        <rect class="faixa-dia" x="{{ d.faixa_x }}" y="{{ gr.T }}" width="{{ d.faixa_w }}" height="{{ gr.H }}"
+              tabindex="0" data-x="{{ d.x }}" data-ye="{{ d.y_e }}" data-ys="{{ d.y_s }}"
+              data-data="{{ d.data }}" data-ent="{{ d.entradas|brl }}" data-sai="{{ d.saidas|brl }}"
+              data-rot="{{ rot }}" data-val="{{ val|brl }}" data-cls="{{ cls }}">
+          <title>{{ d.data }}: {{ rot }} {{ val|brl }}</title>
+        </rect>
+      {% endfor %}
+    </svg>
+    <div id="dica" class="dica" role="status" hidden></div>
+  </div>
+  <p class="ajuda">Dias do mês na linha de baixo. Passe o mouse (ou toque) no gráfico para ver o lucro ou prejuízo de cada dia.</p>
+</div>
+<script>
+(function () {
+  var svg = document.querySelector(".area-grafico svg"), dica = document.getElementById("dica");
+  if (!svg) return;
+  var guia = document.getElementById("guia"),
+      me = document.getElementById("marca-e"), ms = document.getElementById("marca-s");
+
+  function mostrar(r) {
+    var d = r.dataset;
+    guia.setAttribute("x1", d.x); guia.setAttribute("x2", d.x);
+    me.setAttribute("cx", d.x); me.setAttribute("cy", d.ye);
+    ms.setAttribute("cx", d.x); ms.setAttribute("cy", d.ys);
+    [guia, me, ms].forEach(function (el) { el.setAttribute("visibility", "visible"); });
+    dica.innerHTML = "";
+    var t = document.createElement("strong"); t.textContent = "Dia " + d.data; dica.appendChild(t);
+    [["Entradas", d.ent], ["Saídas + compras", d.sai]].forEach(function (p) {
+      var l = document.createElement("div"); l.textContent = p[0] + ": " + p[1]; dica.appendChild(l);
+    });
+    var res = document.createElement("div");
+    res.className = "res " + d.cls; res.textContent = d.rot + ": " + d.val; dica.appendChild(res);
+    dica.hidden = false;
+    // posiciona a caixinha perto do dia, sem sair do gráfico
+    var escala = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width,
+        px = d.x * escala, larg = svg.getBoundingClientRect().width;
+    dica.style.left = (px + 12 + dica.offsetWidth > larg ? px - 12 - dica.offsetWidth : px + 12) + "px";
+  }
+  function esconder() {
+    [guia, me, ms].forEach(function (el) { el.setAttribute("visibility", "hidden"); });
+    dica.hidden = true;
+  }
+  svg.querySelectorAll(".faixa-dia").forEach(function (r) {
+    r.addEventListener("mouseenter", function () { mostrar(r); });
+    r.addEventListener("focus", function () { mostrar(r); });
+    r.addEventListener("click", function () { mostrar(r); });
+    r.addEventListener("blur", esconder);
+  });
+  svg.addEventListener("mouseleave", esconder);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Nova saída{% endblock %}
+{% block content %}
+<h1>Nova saída de dinheiro</h1>
+<form class="form" method="post">
+  <label for="data">Data</label>
+  <input type="date" id="data" name="data" value="{{ form.get('data', hoje) }}" required>
+  <label for="categoria">Tipo de gasto</label>
+  <select id="categoria" name="categoria" required>
+    <option value="">Escolha...</option>
+    {% for c in categorias %}<option {{ 'selected' if form.get('categoria')==c }}>{{ c }}</option>{% endfor %}
+  </select>
+  <label for="valor">Valor (R$)</label>
+  <input id="valor" name="valor" inputmode="decimal" placeholder="50,00" value="{{ form.get('valor','') }}" required>
+  <label for="descricao">Descrição <span class="ajuda">(opcional)</span></label>
+  <input id="descricao" name="descricao" value="{{ form.get('descricao','') }}">
+  <p><button class="verde" type="submit">Salvar</button>
+     <a class="botao cinza" href="{{ url_for('index') }}">Cancelar</a></p>
+</form>
+{% endblock %}

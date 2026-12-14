@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Nova entrada{% endblock %}
+{% block content %}
+<h1>Nova entrada de dinheiro</h1>
+<form class="form" method="post">
+  <label for="data">Data</label>
+  <input type="date" id="data" name="data" value="{{ form.get('data', hoje) }}" required>
+  <label for="valor_total">Valor total (R$)</label>
+  <input id="valor_total" name="valor_total" inputmode="decimal" placeholder="150,00" value="{{ form.get('valor_total','') }}" required>
+  <label for="descricao">O que foi vendido <span class="ajuda">(opcional)</span></label>
+  <input id="descricao" name="descricao" value="{{ form.get('descricao','') }}">
+  <label for="nome">Nome do cliente <span class="ajuda">(obrigatório se for fiado)</span></label>
+  <input id="nome" name="nome" value="{{ form.get('nome','') }}">
+  <label for="cpf">CPF do cliente <span class="ajuda">(opcional)</span></label>
+  <input id="cpf" name="cpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14"
+         pattern="\d{3}\.?\d{3}\.?\d{3}-?\d{2}" title="O CPF tem 11 números" autocomplete="off"
+         value="{{ form.get('cpf','') }}">
+  <script>
+    // aceita só números, no máximo 11, e já coloca os pontos e o traço
+    document.getElementById("cpf").addEventListener("input", function () {
+      var d = this.value.replace(/\D/g, "").slice(0, 11), s = d.slice(0, 3);
+      if (d.length > 3) s += "." + d.slice(3, 6);
+      if (d.length > 6) s += "." + d.slice(6, 9);
+      if (d.length > 9) s += "-" + d.slice(9);
+      this.value = s;
+    });
+  </script>
+  <label>Pagamento</label>
+  <div class="radios">
+    <label><input type="radio" name="pagamento" value="total" {{ '' if form.get('pagamento')=='fiado' else 'checked' }}> Pagou tudo</label>
+    <label><input type="radio" name="pagamento" value="fiado" {{ 'checked' if form.get('pagamento')=='fiado' }}> Ficou devendo (fiado)</label>
+  </div>
+  <div id="bloco-pago" {{ '' if form.get('pagamento')=='fiado' else 'hidden' }}>
+    <label for="valor_pago">Quanto já pagou (R$) <span class="ajuda">(deixe em branco se nada)</span></label>
+    <input id="valor_pago" name="valor_pago" inputmode="decimal" value="{{ form.get('valor_pago','') }}">
+  </div>
+  <p><button class="verde" type="submit">Salvar</button>
+     <a class="botao cinza" href="{{ url_for('index') }}">Cancelar</a></p>
+</form>
+<script>
+  const bloco = document.getElementById('bloco-pago');
+  document.querySelectorAll('input[name=pagamento]').forEach(r =>
+    r.addEventListener('change', () => { bloco.hidden = document.querySelector('input[name=pagamento]:checked').value !== 'fiado'; }));
+</script>
+{% endblock %}

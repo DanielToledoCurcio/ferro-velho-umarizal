@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Nova compra{% endblock %}
+{% block content %}
+<h1>Nova compra de material</h1>
+<form class="form" method="post">
+  <label for="data">Data</label>
+  <input type="date" id="data" name="data" value="{{ form.get('data', hoje) }}" required>
+  <label for="material">Material</label>
+  <input id="material" name="material" list="lista-materiais" value="{{ form.get('material','') }}" required>
+  <datalist id="lista-materiais">{% for m in materiais %}<option value="{{ m }}">{% endfor %}</datalist>
+  <label for="peso">Peso (kg)</label>
+  <input id="peso" name="peso" inputmode="decimal" placeholder="12,5" value="{{ form.get('peso','') }}" required>
+  <label for="preco_kg">Preço por kg (R$)</label>
+  <input id="preco_kg" name="preco_kg" inputmode="decimal" placeholder="2,50" value="{{ form.get('preco_kg','') }}" required>
+  <p class="ajuda">O valor total é calculado automaticamente.</p>
+  <label for="fornecedor">Nome de quem vendeu <span class="ajuda">(opcional)</span></label>
+  <input id="fornecedor" name="fornecedor" value="{{ form.get('fornecedor','') }}">
+  <p><button class="verde" type="submit">Salvar</button>
+     <a class="botao cinza" href="{{ url_for('index') }}">Cancelar</a></p>
+</form>
+{% endblock %}
