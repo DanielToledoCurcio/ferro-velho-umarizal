@@ -69,6 +69,11 @@ def parse_money(text):
     return int((v * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
+def reais(cents):
+    """Centavos -> texto para preencher campo: 15050 -> '150,50'."""
+    return f"{cents / 100:.2f}".replace(".", ",")
+
+
 def parse_date(text):
     try:
         return date.fromisoformat((text or "").strip()).isoformat()
@@ -273,46 +278,100 @@ def entradas():
                            total=sum(r["valor_total"] for r in rows))
 
 
+def ler_entrada(f, editando):
+    """Valida o formulário de entrada. Devolve (data, total, nome, cpf, pago)."""
+    data = parse_date(f.get("data"))
+    total = parse_money(f.get("valor_total"))
+    if total <= 0:
+        raise ValueError("O valor total deve ser maior que zero.")
+    nome = f.get("nome", "").strip()
+    cpf = only_digits(f.get("cpf"))
+    if cpf and not nome:
+        raise ValueError("Informe o nome junto com o CPF.")
+    if cpf and len(cpf) != 11:
+        raise ValueError("O CPF deve ter exatamente 11 números.")
+    if cpf and not cpf_valid(cpf):
+        raise ValueError("CPF inválido. Confira os 11 números.")
+    if editando:
+        pago = parse_money(f["valor_pago"]) if f.get("valor_pago", "").strip() else 0
+        if pago > total:
+            raise ValueError("O valor já pago não pode ser maior que o total.")
+        if pago < total and not nome:
+            raise ValueError("Para venda fiada, informe o nome do cliente.")
+    elif f.get("pagamento") == "fiado":
+        if not nome:
+            raise ValueError("Para venda fiada, informe o nome do cliente.")
+        pago = parse_money(f["valor_pago"]) if f.get("valor_pago", "").strip() else 0
+        if pago >= total:
+            raise ValueError("O valor pago precisa ser menor que o total. "
+                             "Se pagou tudo, marque 'Pagou tudo'.")
+    else:
+        pago = total
+    return data, total, nome, cpf, pago
+
+
 @app.route("/entradas/nova", methods=["GET", "POST"])
 def nova_entrada():
-    ctx = dict(form=request.form, hoje=date.today().isoformat())
+    ctx = dict(form=request.form, hoje=date.today().isoformat(), editando=False)
     if request.method == "GET":
         return render_template("entrada_form.html", **ctx)
-    f = request.form
     try:
-        data = parse_date(f.get("data"))
-        total = parse_money(f.get("valor_total"))
-        if total <= 0:
-            raise ValueError("O valor total deve ser maior que zero.")
-        nome = f.get("nome", "").strip()
-        cpf = only_digits(f.get("cpf"))
-        if cpf and not nome:
-            raise ValueError("Informe o nome junto com o CPF.")
-        if cpf and len(cpf) != 11:
-            raise ValueError("O CPF deve ter exatamente 11 números.")
-        if cpf and not cpf_valid(cpf):
-            raise ValueError("CPF inválido. Confira os 11 números.")
-        if f.get("pagamento") == "fiado":
-            if not nome:
-                raise ValueError("Para venda fiada, informe o nome do cliente.")
-            pago = parse_money(f["valor_pago"]) if f.get("valor_pago", "").strip() else 0
-            if pago >= total:
-                raise ValueError("O valor pago precisa ser menor que o total. "
-                                 "Se pagou tudo, marque 'Pagou tudo'.")
-        else:
-            pago = total
+        data, total, nome, cpf, pago = ler_entrada(request.form, False)
     except ValueError as e:
         return erro(str(e), "entrada_form.html", **ctx)
     db = get_db()
     pessoa_id = achar_ou_criar_pessoa(db, nome, cpf)
     cur = db.execute(
         "INSERT INTO entrada (data, pessoa_id, descricao, valor_total) VALUES (?,?,?,?)",
-        (data, pessoa_id, f.get("descricao", "").strip(), total))
+        (data, pessoa_id, request.form.get("descricao", "").strip(), total))
     if pago > 0:
         db.execute("INSERT INTO pagamento (entrada_id, data, valor) VALUES (?,?,?)",
                    (cur.lastrowid, data, pago))
     db.commit()
     flash("Entrada registrada.", "ok")
+    return redirect(url_for("entradas"))
+
+
+@app.route("/entradas/<int:id>/editar", methods=["GET", "POST"])
+def editar_entrada(id):
+    db = get_db()
+    atual = db.execute(f"""
+        SELECT e.*, p.nome, p.cpf, {pago_sql()} AS pago
+        FROM entrada e LEFT JOIN pessoa p ON p.id = e.pessoa_id WHERE e.id = ?""",
+        (id,)).fetchone()
+    if atual is None:
+        flash("Essa entrada não existe mais.", "erro")
+        return redirect(url_for("entradas"))
+    ctx = dict(hoje=date.today().isoformat(), editando=True, id=id)
+    if request.method == "GET":
+        form = dict(data=atual["data"], descricao=atual["descricao"] or "",
+                    nome=atual["nome"] or "", cpf=atual["cpf"] or "",
+                    valor_total=reais(atual["valor_total"]), valor_pago=reais(atual["pago"]))
+        return render_template("entrada_form.html", form=form, **ctx)
+    try:
+        data, total, nome, cpf, pago = ler_entrada(request.form, True)
+    except ValueError as e:
+        return erro(str(e), "entrada_form.html", form=request.form, **ctx)
+    pessoa_id = achar_ou_criar_pessoa(db, nome, cpf)
+    db.execute("UPDATE entrada SET data=?, pessoa_id=?, descricao=?, valor_total=? WHERE id=?",
+               (data, pessoa_id, request.form.get("descricao", "").strip(), total, id))
+    if pago != atual["pago"]:   # só mexe nos pagamentos se o valor pago mudou
+        db.execute("DELETE FROM pagamento WHERE entrada_id = ?", (id,))
+        if pago > 0:
+            db.execute("INSERT INTO pagamento (entrada_id, data, valor) VALUES (?,?,?)",
+                       (id, data, pago))
+    db.commit()
+    flash("Entrada alterada.", "ok")
+    return redirect(url_for("entradas"))
+
+
+@app.route("/entradas/<int:id>/excluir", methods=["POST"])
+def excluir_entrada(id):
+    db = get_db()
+    db.execute("DELETE FROM pagamento WHERE entrada_id = ?", (id,))
+    db.execute("DELETE FROM entrada WHERE id = ?", (id,))
+    db.commit()
+    flash("Entrada excluída.", "ok")
     return redirect(url_for("entradas"))
 
 
@@ -332,28 +391,64 @@ def saidas():
                            total=sum(r["valor"] for r in rows))
 
 
+def ler_saida(f):
+    data = parse_date(f.get("data"))
+    valor = parse_money(f.get("valor"))
+    if valor <= 0:
+        raise ValueError("O valor deve ser maior que zero.")
+    categoria = f.get("categoria", "")
+    if categoria not in CATEGORIAS_SAIDA:
+        raise ValueError("Escolha uma categoria.")
+    return data, categoria, f.get("descricao", "").strip(), valor
+
+
 @app.route("/saidas/nova", methods=["GET", "POST"])
 def nova_saida():
     ctx = dict(form=request.form, hoje=date.today().isoformat(),
-               categorias=CATEGORIAS_SAIDA)
+               categorias=CATEGORIAS_SAIDA, editando=False)
     if request.method == "GET":
         return render_template("saida_form.html", **ctx)
-    f = request.form
     try:
-        data = parse_date(f.get("data"))
-        valor = parse_money(f.get("valor"))
-        if valor <= 0:
-            raise ValueError("O valor deve ser maior que zero.")
-        categoria = f.get("categoria", "")
-        if categoria not in CATEGORIAS_SAIDA:
-            raise ValueError("Escolha uma categoria.")
+        dados = ler_saida(request.form)
     except ValueError as e:
         return erro(str(e), "saida_form.html", **ctx)
     db = get_db()
-    db.execute("INSERT INTO saida (data, categoria, descricao, valor) VALUES (?,?,?,?)",
-               (data, categoria, f.get("descricao", "").strip(), valor))
+    db.execute("INSERT INTO saida (data, categoria, descricao, valor) VALUES (?,?,?,?)", dados)
     db.commit()
     flash("Saída registrada.", "ok")
+    return redirect(url_for("saidas"))
+
+
+@app.route("/saidas/<int:id>/editar", methods=["GET", "POST"])
+def editar_saida(id):
+    db = get_db()
+    atual = db.execute("SELECT * FROM saida WHERE id = ?", (id,)).fetchone()
+    if atual is None:
+        flash("Essa saída não existe mais.", "erro")
+        return redirect(url_for("saidas"))
+    ctx = dict(hoje=date.today().isoformat(), categorias=CATEGORIAS_SAIDA,
+               editando=True, id=id)
+    if request.method == "GET":
+        form = dict(data=atual["data"], categoria=atual["categoria"],
+                    descricao=atual["descricao"] or "", valor=reais(atual["valor"]))
+        return render_template("saida_form.html", form=form, **ctx)
+    try:
+        dados = ler_saida(request.form)
+    except ValueError as e:
+        return erro(str(e), "saida_form.html", form=request.form, **ctx)
+    db.execute("UPDATE saida SET data=?, categoria=?, descricao=?, valor=? WHERE id=?",
+               (*dados, id))
+    db.commit()
+    flash("Saída alterada.", "ok")
+    return redirect(url_for("saidas"))
+
+
+@app.route("/saidas/<int:id>/excluir", methods=["POST"])
+def excluir_saida(id):
+    db = get_db()
+    db.execute("DELETE FROM saida WHERE id = ?", (id,))
+    db.commit()
+    flash("Saída excluída.", "ok")
     return redirect(url_for("saidas"))
 
 
@@ -373,33 +468,70 @@ def compras():
                            total=sum(r["valor_total"] for r in rows))
 
 
+def ler_compra(f):
+    data = parse_date(f.get("data"))
+    material = f.get("material", "").strip()
+    if not material:
+        raise ValueError("Informe o material.")
+    peso = parse_decimal(f.get("peso"))
+    peso_g = int((peso * 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    if peso_g <= 0:
+        raise ValueError("O peso deve ser maior que zero.")
+    preco_kg = parse_money(f.get("preco_kg"))
+    total = int((Decimal(peso_g) * preco_kg / 1000).quantize(
+        Decimal("1"), rounding=ROUND_HALF_UP))
+    return data, material, peso_g, preco_kg, total, f.get("fornecedor", "").strip()
+
+
 @app.route("/compras/nova", methods=["GET", "POST"])
 def nova_compra():
-    ctx = dict(form=request.form, hoje=date.today().isoformat(), materiais=MATERIAIS)
+    ctx = dict(form=request.form, hoje=date.today().isoformat(), materiais=MATERIAIS,
+               editando=False)
     if request.method == "GET":
         return render_template("compra_form.html", **ctx)
-    f = request.form
     try:
-        data = parse_date(f.get("data"))
-        material = f.get("material", "").strip()
-        if not material:
-            raise ValueError("Informe o material.")
-        peso = parse_decimal(f.get("peso"))
-        peso_g = int((peso * 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-        if peso_g <= 0:
-            raise ValueError("O peso deve ser maior que zero.")
-        preco_kg = parse_money(f.get("preco_kg"))
-        total = int((Decimal(peso_g) * preco_kg / 1000).quantize(
-            Decimal("1"), rounding=ROUND_HALF_UP))
+        dados = ler_compra(request.form)
     except ValueError as e:
         return erro(str(e), "compra_form.html", **ctx)
     db = get_db()
     db.execute(
         "INSERT INTO compra_material (data, material, peso_g, preco_kg, valor_total, fornecedor)"
-        " VALUES (?,?,?,?,?,?)",
-        (data, material, peso_g, preco_kg, total, f.get("fornecedor", "").strip()))
+        " VALUES (?,?,?,?,?,?)", dados)
     db.commit()
-    flash(f"Compra registrada: {brl(total)}.", "ok")
+    flash(f"Compra registrada: {brl(dados[4])}.", "ok")
+    return redirect(url_for("compras"))
+
+
+@app.route("/compras/<int:id>/editar", methods=["GET", "POST"])
+def editar_compra(id):
+    db = get_db()
+    atual = db.execute("SELECT * FROM compra_material WHERE id = ?", (id,)).fetchone()
+    if atual is None:
+        flash("Essa compra não existe mais.", "erro")
+        return redirect(url_for("compras"))
+    ctx = dict(hoje=date.today().isoformat(), materiais=MATERIAIS, editando=True, id=id)
+    if request.method == "GET":
+        form = dict(data=atual["data"], material=atual["material"],
+                    peso=f"{atual['peso_g'] / 1000:.3f}".rstrip("0").rstrip(".").replace(".", ","),
+                    preco_kg=reais(atual["preco_kg"]), fornecedor=atual["fornecedor"] or "")
+        return render_template("compra_form.html", form=form, **ctx)
+    try:
+        dados = ler_compra(request.form)
+    except ValueError as e:
+        return erro(str(e), "compra_form.html", form=request.form, **ctx)
+    db.execute("UPDATE compra_material SET data=?, material=?, peso_g=?, preco_kg=?,"
+               " valor_total=?, fornecedor=? WHERE id=?", (*dados, id))
+    db.commit()
+    flash(f"Compra alterada: {brl(dados[4])}.", "ok")
+    return redirect(url_for("compras"))
+
+
+@app.route("/compras/<int:id>/excluir", methods=["POST"])
+def excluir_compra(id):
+    db = get_db()
+    db.execute("DELETE FROM compra_material WHERE id = ?", (id,))
+    db.commit()
+    flash("Compra excluída.", "ok")
     return redirect(url_for("compras"))
 
 

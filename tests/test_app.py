@@ -113,3 +113,65 @@ def test_resultado_do_dia_e_destaque_do_mes():
     page = client.get("/").get_data(as_text=True)
     assert "faixa-dia" in page and "do dia" in page
     assert ("Lucro do mês" in page) or ("Prejuízo do mês" in page) or ("Resultado do mês" in page)
+
+
+def _um(sql):
+    with sistema.app.app_context():
+        return sistema.get_db().execute(sql).fetchone()
+
+
+def test_editar_e_excluir_saida():
+    client.post("/saidas/nova", data={"data": "2026-12-02", "categoria": "Transporte",
+                                      "valor": "50,00", "descricao": "teste editar"})
+    sid = _um("SELECT id FROM saida WHERE descricao='teste editar'")["id"]
+    assert b"50,00" in client.get(f"/saidas/{sid}/editar").data
+    r = client.post(f"/saidas/{sid}/editar", data={"data": "2026-12-03", "categoria": "Outros",
+                                                   "valor": "75,50", "descricao": "editada"})
+    assert r.status_code == 302
+    linha = _um(f"SELECT * FROM saida WHERE id={sid}")
+    assert linha["valor"] == 7550 and linha["categoria"] == "Outros"
+    # valor inválido não altera nada
+    assert client.post(f"/saidas/{sid}/editar", data={"data": "2026-12-03", "categoria": "Outros",
+                                                      "valor": "0"}).status_code == 400
+    client.post(f"/saidas/{sid}/excluir")
+    assert _um(f"SELECT * FROM saida WHERE id={sid}") is None
+
+
+def test_editar_e_excluir_compra():
+    client.post("/compras/nova", data={"data": "2026-12-02", "material": "Cobre",
+                                       "peso": "10", "preco_kg": "20", "fornecedor": "Zé editar"})
+    cid = _um("SELECT id FROM compra_material WHERE fornecedor='Zé editar'")["id"]
+    client.post(f"/compras/{cid}/editar", data={"data": "2026-12-02", "material": "Cobre",
+                                                "peso": "12,5", "preco_kg": "20", "fornecedor": "Zé"})
+    linha = _um(f"SELECT * FROM compra_material WHERE id={cid}")
+    assert linha["peso_g"] == 12500 and linha["valor_total"] == 25000   # recalculou o total
+    client.post(f"/compras/{cid}/excluir")
+    assert _um(f"SELECT * FROM compra_material WHERE id={cid}") is None
+
+
+def test_editar_e_excluir_entrada_fiada():
+    client.post("/entradas/nova", data={"data": "2026-12-02", "valor_total": "100", "nome": "Beto Edit",
+                                        "pagamento": "fiado", "valor_pago": "30"})
+    eid = _um("SELECT e.id FROM entrada e JOIN pessoa p ON p.id=e.pessoa_id "
+              "WHERE p.nome='Beto Edit'")["id"]
+    assert any(d["id"] == eid and d["saldo"] == 7000 for d in devedores_no_banco())
+    # sobe o total para 150 e o pago para 100: falta 50
+    client.post(f"/entradas/{eid}/editar", data={"data": "2026-12-02", "valor_total": "150",
+                                                 "nome": "Beto Edit", "valor_pago": "100"})
+    assert any(d["id"] == eid and d["saldo"] == 5000 for d in devedores_no_banco())
+    # pago maior que o total é recusado
+    assert client.post(f"/entradas/{eid}/editar", data={"data": "2026-12-02", "valor_total": "150",
+                                                        "nome": "Beto Edit", "valor_pago": "200"}).status_code == 400
+    # quitar tudo
+    client.post(f"/entradas/{eid}/editar", data={"data": "2026-12-02", "valor_total": "150",
+                                                 "nome": "Beto Edit", "valor_pago": "150"})
+    assert not any(d["id"] == eid for d in devedores_no_banco())
+    client.post(f"/entradas/{eid}/excluir")
+    assert _um(f"SELECT * FROM entrada WHERE id={eid}") is None
+    assert _um(f"SELECT * FROM pagamento WHERE entrada_id={eid}") is None
+
+
+def test_listas_mostram_botoes_e_id_inexistente():
+    client.post("/saidas/nova", data={"data": "2026-12-02", "categoria": "Outros", "valor": "5"})
+    assert b"Excluir" in client.get("/saidas").data
+    assert client.get("/saidas/99999/editar").status_code == 302

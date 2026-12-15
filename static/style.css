@@ -81,3 +81,8 @@ td.num, th.num { text-align:right; white-space:nowrap; }
 .dica .res { margin-top:.3rem; font-weight:700; font-size:1rem; }
 .dica .res.lucro { color:var(--verde); } .dica .res.prejuizo { color:var(--vermelho); }
 .dica .res.zero { color:#555; }
+/* botões de editar / excluir nas listas */
+.acoes { white-space:nowrap; }
+.acoes form.inline { display:inline; margin:0; }
+button.vermelho { background:var(--vermelho); }
+button.peq, .botao.peq { padding:.3rem .7rem; font-size:.9rem; }
