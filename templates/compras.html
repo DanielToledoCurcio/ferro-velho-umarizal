@@ -5,11 +5,15 @@
 <p><a class="botao verde" href="{{ url_for('nova_compra') }}">+ Nova compra</a></p>
 {% set placeholder = "Material ou fornecedor" %}{% include "_filtro.html" %}
 <div class="tabela"><table>
-  <tr><th>Data</th><th>Material</th><th class="num">Peso</th><th class="num">Preço/kg</th><th class="num">Total pago</th><th>Fornecedor</th></tr>
+  <tr><th>Data</th><th>Material</th><th class="num">Peso</th><th class="num">Preço/kg</th><th class="num">Total pago</th><th>Fornecedor</th><th>Ações</th></tr>
   {% for r in rows %}
   <tr><td>{{ r.data|data_br }}</td><td>{{ r.material }}</td><td class="num">{{ r.peso_g|kg }}</td>
-      <td class="num">{{ r.preco_kg|brl }}</td><td class="num">{{ r.valor_total|brl }}</td><td>{{ r.fornecedor }}</td></tr>
-  {% else %}<tr><td colspan="6" class="vazio">Nenhuma compra encontrada.</td></tr>{% endfor %}
+      <td class="num">{{ r.preco_kg|brl }}</td><td class="num">{{ r.valor_total|brl }}</td><td>{{ r.fornecedor }}</td>
+      <td class="acoes"><a class="botao cinza peq" href="{{ url_for('editar_compra', id=r.id) }}">Editar</a>
+      <form class="inline" method="post" action="{{ url_for('excluir_compra', id=r.id) }}"
+            onsubmit="return confirm('Excluir este lançamento ({{ r.valor_total|brl }})? Não dá para desfazer.')">
+        <button class="vermelho peq" type="submit">Excluir</button></form></td></tr>
+  {% else %}<tr><td colspan="7" class="vazio">Nenhuma compra encontrada.</td></tr>{% endfor %}
 </table></div>
 <p><strong>Total listado: {{ total|brl }}</strong></p>
 {% endblock %}

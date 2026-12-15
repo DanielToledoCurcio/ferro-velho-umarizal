@@ -5,10 +5,14 @@
 <p><a class="botao verde" href="{{ url_for('nova_saida') }}">+ Nova saída</a></p>
 {% set placeholder = "Categoria ou descrição" %}{% include "_filtro.html" %}
 <div class="tabela"><table>
-  <tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class="num">Valor</th></tr>
+  <tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class="num">Valor</th><th>Ações</th></tr>
   {% for r in rows %}
-  <tr><td>{{ r.data|data_br }}</td><td>{{ r.categoria }}</td><td>{{ r.descricao }}</td><td class="num">{{ r.valor|brl }}</td></tr>
-  {% else %}<tr><td colspan="4" class="vazio">Nenhuma saída encontrada.</td></tr>{% endfor %}
+  <tr><td>{{ r.data|data_br }}</td><td>{{ r.categoria }}</td><td>{{ r.descricao }}</td><td class="num">{{ r.valor|brl }}</td>
+      <td class="acoes"><a class="botao cinza peq" href="{{ url_for('editar_saida', id=r.id) }}">Editar</a>
+      <form class="inline" method="post" action="{{ url_for('excluir_saida', id=r.id) }}"
+            onsubmit="return confirm('Excluir este lançamento ({{ r.valor|brl }})? Não dá para desfazer.')">
+        <button class="vermelho peq" type="submit">Excluir</button></form></td></tr>
+  {% else %}<tr><td colspan="5" class="vazio">Nenhuma saída encontrada.</td></tr>{% endfor %}
 </table></div>
 <p><strong>Total listado: {{ total|brl }}</strong></p>
 {% endblock %}

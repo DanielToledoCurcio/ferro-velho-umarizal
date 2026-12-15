@@ -5,13 +5,17 @@
 <p><a class="botao verde" href="{{ url_for('nova_entrada') }}">+ Nova entrada</a></p>
 {% set placeholder = "Nome ou descrição" %}{% include "_filtro.html" %}
 <div class="tabela"><table>
-  <tr><th>Data</th><th>Cliente</th><th>CPF</th><th>Descrição</th><th class="num">Valor</th><th>Situação</th></tr>
+  <tr><th>Data</th><th>Cliente</th><th>CPF</th><th>Descrição</th><th class="num">Valor</th><th>Situação</th><th>Ações</th></tr>
   {% for r in rows %}
   <tr><td>{{ r.data|data_br }}</td><td>{{ r.nome or "Não informado" }}</td><td>{{ r.cpf|cpf_mask }}</td>
       <td>{{ r.descricao }}</td><td class="num">{{ r.valor_total|brl }}</td>
       <td>{% if r.pago >= r.valor_total %}<span class="tag pago">Pago</span>
-          {% else %}<span class="tag pendente">Falta {{ (r.valor_total - r.pago)|brl }}</span>{% endif %}</td></tr>
-  {% else %}<tr><td colspan="6" class="vazio">Nenhuma entrada encontrada.</td></tr>{% endfor %}
+          {% else %}<span class="tag pendente">Falta {{ (r.valor_total - r.pago)|brl }}</span>{% endif %}</td>
+      <td class="acoes"><a class="botao cinza peq" href="{{ url_for('editar_entrada', id=r.id) }}">Editar</a>
+      <form class="inline" method="post" action="{{ url_for('excluir_entrada', id=r.id) }}"
+            onsubmit="return confirm('Excluir este lançamento ({{ r.valor_total|brl }})? Não dá para desfazer.')">
+        <button class="vermelho peq" type="submit">Excluir</button></form></td></tr>
+  {% else %}<tr><td colspan="7" class="vazio">Nenhuma entrada encontrada.</td></tr>{% endfor %}
 </table></div>
 <p><strong>Total listado: {{ total|brl }}</strong></p>
 {% endblock %}

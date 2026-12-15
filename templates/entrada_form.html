@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Nova entrada{% endblock %}
+{% block title %}{{ 'Editar entrada' if editando else 'Nova entrada' }}{% endblock %}
 {% block content %}
-<h1>Nova entrada de dinheiro</h1>
+<h1>{{ 'Editar entrada de dinheiro' if editando else 'Nova entrada de dinheiro' }}</h1>
 <form class="form" method="post">
   <label for="data">Data</label>
   <input type="date" id="data" name="data" value="{{ form.get('data', hoje) }}" required>
@@ -25,6 +25,10 @@
       this.value = s;
     });
   </script>
+  {% if editando %}
+  <label for="valor_pago">Quanto já foi pago (R$) <span class="ajuda">(se for menos que o total, a venda fica como fiado)</span></label>
+  <input id="valor_pago" name="valor_pago" inputmode="decimal" value="{{ form.get('valor_pago','') }}">
+  {% else %}
   <label>Pagamento</label>
   <div class="radios">
     <label><input type="radio" name="pagamento" value="total" {{ '' if form.get('pagamento')=='fiado' else 'checked' }}> Pagou tudo</label>
@@ -34,12 +38,13 @@
     <label for="valor_pago">Quanto já pagou (R$) <span class="ajuda">(deixe em branco se nada)</span></label>
     <input id="valor_pago" name="valor_pago" inputmode="decimal" value="{{ form.get('valor_pago','') }}">
   </div>
+  {% endif %}
   <p><button class="verde" type="submit">Salvar</button>
-     <a class="botao cinza" href="{{ url_for('index') }}">Cancelar</a></p>
+     <a class="botao cinza" href="{{ url_for('entradas' if editando else 'index') }}">Cancelar</a></p>
 </form>
-<script>
+{% if not editando %}<script>
   const bloco = document.getElementById('bloco-pago');
   document.querySelectorAll('input[name=pagamento]').forEach(r =>
     r.addEventListener('change', () => { bloco.hidden = document.querySelector('input[name=pagamento]:checked').value !== 'fiado'; }));
-</script>
+</script>{% endif %}
 {% endblock %}

@@ -22,6 +22,10 @@ localizar informações antigas no caderno. A tela inicial mostra o resumo do m�
 **lucro ou prejuízo do mês** e um **gráfico de evolução diária** (entradas em verde; saídas + compras
 de material em vermelho). Ao passar o mouse no gráfico, aparece o lucro ou prejuízo de cada dia.
 
+Cada lançamento (entrada, saída ou compra) pode ser **editado** ou **excluído** pelos botões
+da própria lista; a exclusão pede confirmação antes. Ao editar uma venda fiada, é possível corrigir
+o valor total e o quanto já foi pago, e a lista de devedores se atualiza sozinha.
+
 ## Como executar
 
 Requisito: Python 3.10 ou superior.
