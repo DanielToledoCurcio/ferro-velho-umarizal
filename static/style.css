@@ -86,3 +86,7 @@ td.num, th.num { text-align:right; white-space:nowrap; }
 .acoes form.inline { display:inline; margin:0; }
 button.vermelho { background:var(--vermelho); }
 button.peq, .botao.peq { padding:.3rem .7rem; font-size:.9rem; }
+/* etiqueta de situação sem quebrar em duas linhas */
+.tag { display:inline-block; white-space:nowrap; line-height:1.4; }
+td:has(> .tag) { white-space:nowrap; }
+.nowrap { white-space:nowrap; }
