@@ -7,7 +7,7 @@
 <div class="tabela"><table>
   <tr><th>Data</th><th>Cliente</th><th>CPF</th><th>Descrição</th><th class="num">Valor</th><th>Situação</th><th>Ações</th></tr>
   {% for r in rows %}
-  <tr><td>{{ r.data|data_br }}</td><td>{{ r.nome or "Não informado" }}</td><td>{{ r.cpf|cpf_mask }}</td>
+  <tr><td>{{ r.data|data_br }}</td><td>{{ r.nome or "Não informado" }}</td><td class="nowrap">{{ r.cpf|cpf_mask }}</td>
       <td>{{ r.descricao }}</td><td class="num">{{ r.valor_total|brl }}</td>
       <td>{% if r.pago >= r.valor_total %}<span class="tag pago">Pago</span>
           {% else %}<span class="tag pendente">Falta {{ (r.valor_total - r.pago)|brl }}</span>{% endif %}</td>
